@@ -2,7 +2,7 @@ name: Submit URLs for Indexing
 
 on:
   schedule:
-    - cron: "7,37 * * * *"   # প্রতি ৩০ মিনিটে (ফাঁকা সময়ে, মিস কম হয়)
+    - cron: "0 * * * *"   # ব্যাকআপ: চেইন কোনো কারণে ভেঙে গেলে প্রতি ঘণ্টায় আবার চালু করবে
   workflow_dispatch:
     inputs:
       init_baseline:
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   submit:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -48,10 +48,11 @@ jobs:
         run: python index_urls.py
 
       - name: Commit state file
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add state/submitted_urls.json
+          git add state/submitted_urls.json || true
           if git diff --cached --quiet; then
             echo "কোনো পরিবর্তন নেই"
           else
@@ -60,12 +61,12 @@ jobs:
             git push
           fi
 
-      # ঐচ্ছিক: ২৫ মিনিট অপেক্ষা করে নিজেকে আবার চালু করে (শিডিউল মিস হলেও চলতে থাকবে)
-      # চালু করতে: Settings → Secrets and variables → Actions → Variables → SELF_CHAIN = true
-      - name: Self-chain next run
-        if: always() && vars.SELF_CHAIN == 'true'
+      - name: Rest for 15 minutes
+        if: always()
+        run: sleep 900
+
+      - name: Trigger next run
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          sleep 1500
-          gh workflow run index.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"
+        run: gh workflow run index.yml --ref "${{ github.ref_name }}" -f init_baseline=false
