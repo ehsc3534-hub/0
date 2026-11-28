@@ -2,7 +2,7 @@ name: Submit URLs for Indexing
 
 on:
   schedule:
-    - cron: "0 * * * *"   # ব্যাকআপ: চেইন কোনো কারণে ভেঙে গেলে প্রতি ঘণ্টায় আবার চালু করবে
+    - cron: "30 * * * *"   # ব্যাকআপ: চেইন কোনো কারণে ভেঙে গেলে আবার চালু করবে
   workflow_dispatch:
     inputs:
       init_baseline:
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   submit:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -61,9 +61,9 @@ jobs:
             git push
           fi
 
-      - name: Rest for 15 minutes
+      - name: Rest for 60 minutes
         if: always()
-        run: sleep 900
+        run: sleep 3600
 
       - name: Trigger next run
         if: always()
