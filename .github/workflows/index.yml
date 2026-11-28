@@ -2,7 +2,7 @@ name: Submit URLs for Indexing
 
 on:
   schedule:
-    - cron: "*/15 * * * *"   # প্রতি ১৫ মিনিটে
+    - cron: "7,37 * * * *"   # প্রতি ৩০ মিনিটে (ফাঁকা সময়ে, মিস কম হয়)
   workflow_dispatch:
     inputs:
       init_baseline:
@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: index-submit
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   submit:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -58,3 +59,13 @@ jobs:
             git pull --rebase
             git push
           fi
+
+      # ঐচ্ছিক: ২৫ মিনিট অপেক্ষা করে নিজেকে আবার চালু করে (শিডিউল মিস হলেও চলতে থাকবে)
+      # চালু করতে: Settings → Secrets and variables → Actions → Variables → SELF_CHAIN = true
+      - name: Self-chain next run
+        if: always() && vars.SELF_CHAIN == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 1500
+          gh workflow run index.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"
